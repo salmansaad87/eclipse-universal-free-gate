@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {plan,handle} from './gate.mjs';
+test('offline first',()=>assert.equal(plan({jobs:[{kind:'research'}]}).decisions[0].route,'local-notes'));
+test('summation is pooled across jobs',()=>{const p=plan({jobs:[{kind:'research',mode:'included',count:2},{kind:'charts',mode:'included',count:2}],available:{chatgpt:3}});assert.equal(p.allowanceUsed.chatgpt,2);assert.equal(p.decisions[1].status,'blocked');});
+test('unknown and paid costs are blocked',()=>{for(const kind of ['lab','live_ai','domain']) assert.equal(plan({jobs:[{kind}]}).status,'blocked');});
+test('confirmed free HTTPS allowance',()=>assert.equal(plan({jobs:[{kind:'domain'}],available:{https:1}}).status,'zero_cost_plan'));
+test('invalid types and counts',()=>{for(const count of [0,-1,1.5,'1',true,101]) assert.throws(()=>plan({jobs:[{kind:'research',count}]}));});
+test('reject arbitrary URLs',()=>assert.throws(()=>plan({jobs:[{kind:'research',url:'https://example.com'}]})));
+test('allowance must be explicit',()=>assert.equal(plan({jobs:[{kind:'code',mode:'included'}]}).decisions[0].reason,'included_allowance_unconfirmed'));
+test('health and catalog',async()=>{for(const route of ['/health','/v1/catalog']) assert.equal((await handle(new Request('http://localhost'+route))).status,200);});
+test('invalid media and payload limit',async()=>{const u='http://localhost/v1/plan';assert.equal((await handle(new Request(u,{method:'POST',body:'{}'}))).status,415);assert.equal((await handle(new Request(u,{method:'POST',headers:{'content-type':'application/json'},body:' '.repeat(8193)}))).status,413);});
+test('unexpected route',async()=>assert.equal((await handle(new Request('http://localhost/unknown'))).status,404));
