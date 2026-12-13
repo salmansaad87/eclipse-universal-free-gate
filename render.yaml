@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: eclipse-universal-free-gate
+    runtime: node
+    plan: free
+    buildCommand: node --check gate.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
